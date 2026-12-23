@@ -93,13 +93,21 @@ export class QRManager {
 
       const markdownLink = `[${label}](${shareURL})`;
 
+      let copied = true;
       try {
         await copyTextToClipboard(markdownLink);
       } catch (error) {
         console.error('Discord共有リンクのクリップボード書き込みに失敗:', error);
+        copied = false;
       }
 
-      alert(`Discord共有用のリンクをコピーしました！\n\n${markdownLink}`);
+      // コピー成否に応じて表示を分ける。失敗時に「コピーしました」と
+      // 嘘をつかない（従来は失敗しても成功表示だった）。
+      if (copied) {
+        alert(`Discord共有用のリンクをコピーしました！\n\n${markdownLink}`);
+      } else {
+        alert(`クリップボードへのコピーに失敗しました。\n以下のリンクを手動でコピーしてください：\n\n${markdownLink}`);
+      }
     } catch (error) {
       console.error('Discord共有リンク作成エラー:', error);
       alert('エラー: ' + (error as Error).message);

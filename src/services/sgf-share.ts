@@ -8,9 +8,22 @@ export class SGFShare {
   constructor(private readonly parser: SGFParser) {}
 
   // ============ URL共有用エンコード ============
+  /**
+   * SGF テキストを URL パラメータ用の Base64 にエンコードする。
+   *
+   * btoa は U+00FF を超える文字 (日本語タイトル・LB ラベル等) で
+   * InvalidCharacterError を投げるため、TextEncoder で UTF-8 バイト列に
+   * 変換してから Base64 化する。純 ASCII テキストは従来の btoa 直接呼び出しと
+   * 同一の結果になるため、過去に共有された URL とも互換性がある。
+   */
   encodeForURL(sgfData: string): string {
     try {
-      return btoa(sgfData);
+      const bytes = new TextEncoder().encode(sgfData);
+      let binary = '';
+      for (let i = 0; i < bytes.length; i++) {
+        binary += String.fromCharCode(bytes[i]);
+      }
+      return btoa(binary);
     } catch (error) {
       console.error('URL エンコードエラー:', error);
       return '';
@@ -18,9 +31,16 @@ export class SGFShare {
   }
 
   // ============ URL共有用デコード ============
+  /**
+   * URL パラメータの Base64 を SGF テキストにデコードする。
+   * UTF-8 バイト列を経由して復元するため日本語テキストも正しく戻る。
+   * 無効な Base64 の場合は空文字列を返す。
+   */
   decodeFromURL(encodedData: string): string {
     try {
-      return atob(encodedData);
+      const binary = atob(encodedData);
+      const bytes = Uint8Array.from(binary, (ch) => ch.charCodeAt(0));
+      return new TextDecoder().decode(bytes);
     } catch (error) {
       console.error('URL デコードエラー:', error);
       return '';
@@ -46,6 +66,14 @@ export class SGFShare {
 
       if (sgfParam) {
         const sgfData = this.decodeFromURL(sgfParam);
+
+        // デコード結果が空 (無効な Base64 など) の場合、parse('') は
+        // 「0手の成功」として盤面リセットを引き起こすため、失敗として扱う。
+        if (!sgfData.trim()) {
+          console.error('URL デコード結果が空です。無効な共有URLの可能性があります');
+          return null;
+        }
+
         const result = this.parser.parse(sgfData);
 
         // URL パラメータをクリア（履歴を汚さない）

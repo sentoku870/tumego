@@ -189,6 +189,51 @@ describe('QRManager', () => {
       manager.createDiscordShareLink(state);
       expect(alerted).toBe(true);
     });
+
+    test('shows failure alert with manual copy when clipboard write fails', async () => {
+      // jsdom 環境では navigator.clipboard も execCommand も無いため
+      // copyToClipboard は必ず失敗する (→ 失敗表示の検証に利用)
+      let alertMsg = '';
+      const restore = mockGlobals({
+        alert: (msg) => { alertMsg = msg; },
+        prompt: () => 'テストリンク'
+      });
+      try {
+        const state = createState();
+        state.sgfMoves = [{ col: 0, row: 0, color: 1 }];
+        await manager.createDiscordShareLink(state);
+        expect(alertMsg).toContain('コピーに失敗しました');
+        expect(alertMsg).toContain('テストリンク');
+      } finally {
+        restore();
+      }
+    });
+
+    test('shows success alert when clipboard write succeeds', async () => {
+      let alertMsg = '';
+      const restoreAlert = mockGlobals({
+        alert: (msg) => { alertMsg = msg; },
+        prompt: () => 'テストリンク'
+      });
+      try {
+        const restoreNav = mockGlobals({
+          navigator: {
+            ...global.navigator,
+            clipboard: { writeText: async () => {} }
+          }
+        });
+        try {
+          const state = createState();
+          state.sgfMoves = [{ col: 0, row: 0, color: 1 }];
+          await manager.createDiscordShareLink(state);
+          expect(alertMsg).toContain('コピーしました');
+        } finally {
+          restoreNav();
+        }
+      } finally {
+        restoreAlert();
+      }
+    });
   });
 
   describe('buildDefaultDiscordLabel()', () => {
@@ -235,6 +280,31 @@ describe('QRManager', () => {
       closeBtn?.click();
       const popup = document.getElementById('qr-popup');
       expect(popup).toBeNull();
+    });
+
+    test('qr-copy shows prompt fallback when clipboard fails', async () => {
+      // jsdom では clipboard API / execCommand が無いためコピーは失敗し、
+      // 成功を装わず prompt で手動コピーを案内する。
+      const state = createState();
+      state.sgfMoves = [{ col: 0, row: 0, color: 1 }];
+      manager.createSGFQRCode(state);
+      const directBtn = document.getElementById('share-direct-sgf');
+      directBtn?.click();
+
+      let promptMsg = null;
+      let promptValue = null;
+      const restore = mockGlobals({
+        prompt: (msg, value) => { promptMsg = msg; promptValue = value; return null; }
+      });
+      try {
+        const copyBtn = document.getElementById('qr-copy');
+        copyBtn?.click();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        expect(promptMsg).toContain('コピーに失敗しました');
+        expect(promptValue).toContain(';B[aa]');
+      } finally {
+        restore();
+      }
     });
   });
 });
