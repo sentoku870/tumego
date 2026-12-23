@@ -2,6 +2,7 @@ import { DEFAULT_CONFIG } from '../../dist/types.js';
 import { GameStore } from '../../dist/state/game-store.js';
 import { GoEngine } from '../../dist/go-engine.js';
 import { HistoryManager } from '../../dist/history-manager.js';
+import { SGFParser } from '../../dist/sgf-parser.js';
 
 const createBoard = (size) =>
   Array.from({ length: size }, () => Array.from({ length: size }, () => 0));
@@ -279,6 +280,56 @@ describe('GameStore markers', () => {
         { pos: { col: 1, row: 1 }, kind: 'LB', label: 'B' },
       ]);
       expect(state.activeMarkerLabel).toBe('C');
+    });
+  });
+
+  describe('setNodeMarkers (SGF round-trip)', () => {
+    test('preserves LB label text on SGF load (root and node markers)', () => {
+      const parser = new SGFParser();
+      const parsed = parser.parse('(;GM[1]FF[4]SZ[9]LB[aa:A];B[cc]LB[dd:黒]LB[ee:B])');
+
+      store.setSgfMoves(parsed.moves);
+      store.setNodeMarkers(parsed.rootMarkers, parsed.nodeMarkers);
+
+      // ルートマーカー: sgfIndex === 0 のため state.markers にも反映される
+      expect(state.rootMarkers).toEqual([
+        { pos: { col: 0, row: 0 }, kind: 'LB', label: 'A' },
+      ]);
+      expect(state.markers).toEqual([
+        { pos: { col: 0, row: 0 }, kind: 'LB', label: 'A' },
+      ]);
+
+      // 着手ノードのマーカーにもラベルが保持される
+      expect(state.nodeMarkers).toEqual([
+        [
+          { pos: { col: 3, row: 3 }, kind: 'LB', label: '黒' },
+          { pos: { col: 4, row: 4 }, kind: 'LB', label: 'B' },
+        ],
+      ]);
+    });
+
+    test('export after SGF load keeps LB labels (load→export round-trip)', () => {
+      const parser = new SGFParser();
+      const parsed = parser.parse('(;GM[1]FF[4]SZ[9]LB[aa:A];B[cc]LB[dd:黒])');
+
+      store.setSgfMoves(parsed.moves);
+      store.setNodeMarkers(parsed.rootMarkers, parsed.nodeMarkers);
+
+      const exported = parser.export(state);
+      expect(exported).toContain('LB[aa:A]');
+      expect(exported).toContain('LB[dd:黒]');
+    });
+
+    test('non-LB markers keep no label field after SGF load', () => {
+      const parser = new SGFParser();
+      const parsed = parser.parse('(;GM[1]FF[4]SZ[9]CR[bb]TR[cc])');
+
+      store.setNodeMarkers(parsed.rootMarkers, parsed.nodeMarkers);
+
+      expect(state.rootMarkers).toEqual([
+        { pos: { col: 1, row: 1 }, kind: 'CR' },
+        { pos: { col: 2, row: 2 }, kind: 'TR' },
+      ]);
     });
   });
 });
