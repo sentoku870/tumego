@@ -7,7 +7,13 @@ const dom = new JSDOM('<!DOCTYPE html><html><body></body></html>', {
 
 global.window = dom.window;
 global.document = dom.window.document;
-global.navigator = dom.window.navigator;
+// Node 21+ では global.navigator が getter-only のため、素朴な代入は
+// strict mode (ESM) 下で TypeError になる。defineProperty で上書きする。
+Object.defineProperty(global, 'navigator', {
+  value: dom.window.navigator,
+  configurable: true,
+  writable: true,
+});
 global.HTMLElement = dom.window.HTMLElement;
 global.Element = dom.window.Element;
 global.Node = dom.window.Node;
