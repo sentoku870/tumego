@@ -439,7 +439,8 @@ describe('SGFShare loadFromURL()', () => {
   });
 
   test('clears URL parameter after successful load', () => {
-    const sgf = '(;GM[1]FF[4]SZ[9])';
+    // 内容を含む SGF (内容空の SGF は形式検証で拒否されるため)
+    const sgf = '(;GM[1]FF[4]SZ[9]AB[cc])';
     const encoded = btoa(sgf);
     const origParams = global.URLSearchParams;
     global.URLSearchParams = class {

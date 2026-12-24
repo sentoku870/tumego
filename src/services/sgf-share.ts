@@ -2,6 +2,7 @@
 // URL/Base64 共有生成/URL からの読み込みを担当する。
 // 内部で SGFParser を参照して SGF テキストの解析を行う。
 import { SGFParser } from '../sgf-parser.js';
+import { looksLikeSgf } from '../sgf-validation.js';
 import { SGFParseResult } from '../types.js';
 
 export class SGFShare {
@@ -71,6 +72,12 @@ export class SGFShare {
         // 「0手の成功」として盤面リセットを引き起こすため、失敗として扱う。
         if (!sgfData.trim()) {
           console.error('URL デコード結果が空です。無効な共有URLの可能性があります');
+          return null;
+        }
+
+        // 復号は成功しても SGF 形式でなければ同じく失敗として扱う。
+        if (!looksLikeSgf(sgfData)) {
+          console.error('URL からデコードしたデータはSGF形式ではありません');
           return null;
         }
 

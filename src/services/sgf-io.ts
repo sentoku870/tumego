@@ -2,6 +2,7 @@
 // ファイル・クリップボード経由の SGF 読み書きを担当する。
 // 内部で SGFParser を参照して SGF テキストの解析/出力を行う。
 import { SGFParser } from '../sgf-parser.js';
+import { looksLikeSgf } from '../sgf-validation.js';
 import { SGFParseResult } from '../types.js';
 import { copyToClipboard } from '../utils/clipboard.js';
 
@@ -15,7 +16,14 @@ export class SGFIO {
 
       reader.onload = () => {
         try {
-          const result = this.parser.parse(reader.result as string);
+          const text = reader.result as string;
+          // SGF 以外のファイルを選んだ場合、「0手の成功」で現在の作業が
+          // 消去されるのを防ぐため、適用前に形式を検証して失敗扱いにする。
+          if (!looksLikeSgf(text)) {
+            reject(new Error('SGF形式のテキストではありません'));
+            return;
+          }
+          const result = this.parser.parse(text);
           resolve(result);
         } catch (error) {
           reject(error);
@@ -36,6 +44,9 @@ export class SGFIO {
       const text = await navigator.clipboard.readText();
       if (!text.trim()) {
         throw new Error('クリップボードにSGFがありません');
+      }
+      if (!looksLikeSgf(text)) {
+        throw new Error('クリップボードの内容はSGF形式ではありません');
       }
 
       const result = this.parser.parse(text);

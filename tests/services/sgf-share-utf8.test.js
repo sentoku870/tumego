@@ -60,6 +60,16 @@ describe('SGFShare UTF-8 URL encoding', () => {
       expect(result).toBeNull();
     });
 
+    test('returns null when decoded text is not SGF', () => {
+      // 復号は成功するが SGF 形式ではないデータ
+      const encoded = btoa('hello world, this is not SGF');
+      let result = 'unset';
+      withSgfParam(encoded, () => {
+        result = share.loadFromURL();
+      });
+      expect(result).toBeNull();
+    });
+
     test('loads SGF with Japanese text end-to-end', () => {
       const sgf = '(;GM[1]FF[4]SZ[9]GN[九路の詰碁]AB[cc])';
       const encoded = share.encodeForURL(sgf);
