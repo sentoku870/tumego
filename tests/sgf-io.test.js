@@ -38,6 +38,20 @@ describe('SGFIO', () => {
       }
       if (thrown === null) throw new Error('expected throw');
     });
+
+    test('throws when clipboard text is not SGF (prevents 0-move success)', async () => {
+      global.navigator.clipboard = { readText: async () => 'これはSGFではありません' };
+      let thrown = null;
+      try {
+        await io.loadFromClipboard();
+      } catch (e) {
+        thrown = e;
+      }
+      if (thrown === null) throw new Error('expected throw');
+      if (!String(thrown.message).includes('SGF形式')) {
+        throw new Error(`unexpected message: ${thrown.message}`);
+      }
+    });
   });
 
   describe('copyToClipboard', () => {

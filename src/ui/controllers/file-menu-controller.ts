@@ -4,6 +4,7 @@
 // ヘッダー編集は HeaderEditor に分離。
 import { DropdownManager } from './dropdown-manager.js';
 import { SGFService } from '../../services/sgf-service.js';
+import { looksLikeSgf } from '../../sgf-validation.js';
 import { Renderer } from '../../renderer/renderer.js';
 import { QRManager } from '../../qr-manager.js';
 import { SGFParseResult } from '../../types.js';
@@ -167,8 +168,15 @@ export class FileMenuController {
   private handleClipboardLoadFallback(): void {
     const sgfTextarea = getSgfTextarea();
     if (sgfTextarea?.value.trim()) {
+      const text = sgfTextarea.value.trim();
+      // SGF 以外のテキストで「0手の成功」が発生するのを防ぐ
+      if (!looksLikeSgf(text)) {
+        console.error('テキストエリアの内容はSGF形式ではありません');
+        this.renderer.showMessage('テキストエリアの内容はSGF形式ではありません');
+        return;
+      }
       try {
-        const parsed = this.sgfService.parse(sgfTextarea.value.trim());
+        const parsed = this.sgfService.parse(text);
         this.applySgf(parsed);
         this.renderer.showMessage('テキストエリアからSGF読み込み完了');
       } catch (parseError) {
