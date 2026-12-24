@@ -26,6 +26,8 @@ export class EditorOps {
     board[pos.row][pos.col] = color;
     this.state.board = board;
     this.state.turn++;
+    // 盤面を手で改変したため、既存のコウ禁手は意味を失う
+    this.state.koPoint = null;
     this.cache.invalidate();
     return true;
   }
@@ -52,6 +54,8 @@ export class EditorOps {
     board[pos.row][pos.col] = 0;
     this.state.board = board;
     this.state.turn = Math.max(0, this.state.turn - 1);
+    // 盤面を手で改変したため、既存のコウ禁手は意味を失う
+    this.state.koPoint = null;
     this.cache.invalidate();
     return true;
   }
@@ -79,6 +83,8 @@ export class EditorOps {
     board[to.row][to.col] = color as StoneColor;
     this.state.board = board;
     this.state.turn++;
+    // 盤面を手で改変したため、既存のコウ禁手は意味を失う
+    this.state.koPoint = null;
     this.cache.invalidate();
     return true;
   }

@@ -95,6 +95,7 @@ export type HistorySnapshotState = Pick<
   | "rootMarkers"
   | "nodeMarkers"
   | "gameInfo"
+  | "koPoint"
 >;
 
 export interface HistorySnapshot {
