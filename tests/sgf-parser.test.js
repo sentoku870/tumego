@@ -423,7 +423,9 @@ describe('SGFShare loadFromURL()', () => {
     global.URLSearchParams = origParams;
   });
 
-  test('returns SGFParseResult with empty moves on invalid base64', () => {
+  test('returns null on invalid base64 (failure instead of 0-move success)', () => {
+    // 2026-12-24 仕様変更: 無効な Base64 を「0手の成功」として扱うと
+    // 盤面リセットが発生するため、失敗 (null) を返すようにした。
     const origParams = global.URLSearchParams;
     global.URLSearchParams = class {
       get() { return '!!!invalid!!!'; }
@@ -431,8 +433,7 @@ describe('SGFShare loadFromURL()', () => {
     const origReplaceState = global.window.history.replaceState;
     global.window.history.replaceState = () => {};
     const result = share.loadFromURL();
-    expect(result).not.toBeNull();
-    expect(result.moves.length).toBe(0);
+    expect(result).toBeNull();
     global.URLSearchParams = origParams;
     global.window.history.replaceState = origReplaceState;
   });
