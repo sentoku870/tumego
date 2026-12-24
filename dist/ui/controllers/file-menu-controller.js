@@ -1,3 +1,4 @@
+import { looksLikeSgf } from '../../sgf-validation.js';
 import { HeaderEditor } from './file-menu/header-editor.js';
 import { getSgfTextarea } from '../../utils/dom-elements.js';
 import { OutsideClickListener } from '../../services/outside-click-listener.js';
@@ -129,8 +130,15 @@ export class FileMenuController {
     handleClipboardLoadFallback() {
         const sgfTextarea = getSgfTextarea();
         if (sgfTextarea === null || sgfTextarea === void 0 ? void 0 : sgfTextarea.value.trim()) {
+            const text = sgfTextarea.value.trim();
+            // SGF 以外のテキストで「0手の成功」が発生するのを防ぐ
+            if (!looksLikeSgf(text)) {
+                console.error('テキストエリアの内容はSGF形式ではありません');
+                this.renderer.showMessage('テキストエリアの内容はSGF形式ではありません');
+                return;
+            }
             try {
-                const parsed = this.sgfService.parse(sgfTextarea.value.trim());
+                const parsed = this.sgfService.parse(text);
                 this.applySgf(parsed);
                 this.renderer.showMessage('テキストエリアからSGF読み込み完了');
             }

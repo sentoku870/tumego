@@ -2,6 +2,7 @@
 // 「even / no-komi / fixed」の3モードを区別して置石を配置する。
 // GameStore 内部で state.board / state.gameInfo を直接更新する。
 import { DEFAULT_CONFIG, } from "../types.js";
+import { setStartColorSynced } from "./mode-controller.js";
 import { hasGameData, isValidPosition } from "./board-utils.js";
 export class HandicapSetter {
     constructor(state, engine, history, modeOps, cache) {
@@ -60,7 +61,8 @@ export class HandicapSetter {
             this.state.handicapStones = 0;
             this.state.handicapPositions = [];
             this.state.komi = DEFAULT_CONFIG.DEFAULT_KOMI;
-            this.state.startColor = 1;
+            // answerMode とのペアを維持するためヘルパー経由で書き換える
+            setStartColorSynced(this.state, 1);
             this.state.gameInfo = {
                 ...this.state.gameInfo,
                 handicap: null,
@@ -75,7 +77,8 @@ export class HandicapSetter {
             this.state.handicapStones = 0;
             this.state.handicapPositions = [];
             this.state.komi = 0;
-            this.state.startColor = 1;
+            // answerMode とのペアを維持するためヘルパー経由で書き換える
+            setStartColorSynced(this.state, 1);
             this.state.gameInfo = {
                 ...this.state.gameInfo,
                 handicap: null,
@@ -89,7 +92,9 @@ export class HandicapSetter {
         this.state.handicapStones = context.stones;
         this.state.handicapPositions = context.positions.map((pos) => ({ ...pos }));
         this.state.komi = 0;
-        this.state.startColor = 2;
+        // 置石対局は白番開始。answerMode も「白先」に同期する
+        // (従来は startColor のみ書き換えで表示が黒先のままだった)。
+        setStartColorSynced(this.state, 2);
         this.state.turn = 0;
         this.state.gameInfo = {
             ...this.state.gameInfo,

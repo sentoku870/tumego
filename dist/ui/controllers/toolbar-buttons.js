@@ -234,13 +234,12 @@ export class ToolbarButtons {
             if (!state.numberMode) {
                 return;
             }
+            // setAnswerMode は startColor も同期する (単一情報源化のため二重呼び出し不要)
             if (state.answerMode === 'black') {
                 this.store.setAnswerMode('white');
-                this.store.setStartColor(2);
             }
             else {
                 this.store.setAnswerMode('black');
-                this.store.setStartColor(1);
             }
             this.eventBus.emitUIUpdate();
         });
@@ -252,8 +251,8 @@ export class ToolbarButtons {
             this.dispatchDisableEraseMode();
             if (!this.store.snapshot.numberMode) {
                 this.store.enterSolveMode();
+                // setAnswerMode は startColor も同期するため二重呼び出し不要
                 this.store.setAnswerMode('black');
-                this.store.setStartColor(1);
             }
             else {
                 this.store.exitSolveModeForEditing();

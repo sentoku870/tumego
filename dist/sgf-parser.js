@@ -208,6 +208,11 @@ export class SGFParser {
             const whiteCoords = state.problemDiagramWhite.map(positionToSgf).map(s => `[${s}]`).join('');
             sgf += `AW${whiteCoords}`;
         }
+        // 白先の問題図 (着手なし) は再読込時に先手がデフォルト (黒) に戻って
+        // しまうため PL[W] を明示する。着手がある場合は先頭着手色から推定可能。
+        if (state.startColor === 2 && state.sgfMoves.length === 0) {
+            sgf += `PL[W]`;
+        }
         if ((_e = state.gameInfo) === null || _e === void 0 ? void 0 : _e.playerBlack) {
             sgf += `PB[${state.gameInfo.playerBlack}]`;
         }

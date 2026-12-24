@@ -118,8 +118,10 @@ export class MarkerStore {
     }
     /** SGF パース結果から復元した問題図レベル/着手ノード別のマーカーをセット */
     setNodeMarkers(rootMarkers, nodeMarkers) {
-        this.state.rootMarkers = rootMarkers.map((m) => ({ pos: { ...m.pos }, kind: m.kind }));
-        this.state.nodeMarkers = nodeMarkers.map((group) => group.map((m) => ({ pos: { ...m.pos }, kind: m.kind })));
+        // cloneMarkers は LB の label テキストも含めてコピーするため、
+        // SGF 読み込み時のラベル消失 (LB[aa:黒] が LB[aa:] になる) を防ぐ。
+        this.state.rootMarkers = cloneMarkers(rootMarkers);
+        this.state.nodeMarkers = nodeMarkers.map((group) => cloneMarkers(group));
         this.syncToCurrentNode();
     }
     // ============================================================

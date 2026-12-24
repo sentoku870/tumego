@@ -50,6 +50,11 @@ export class UIController {
             controllers.file.syncHeaderEditor();
             renderer.showMessage(`URL からSGF読み込み完了 (${urlResult.moves.length}手)`);
         }
+        else if (new URLSearchParams(window.location.search).has('sgf')) {
+            // URL に ?sgf= があるのに読み込めなかった = データが不正。
+            // 従来は無言で何も起きなかったため、失敗を明示する。
+            renderer.showMessage('URL からのSGF読み込みに失敗しました（データが不正です）');
+        }
         // サイズ選択ボタン・配置モードボタンの active クラスは state と
         // 同期させる。初期化時はハードコードせず、ToolbarState に委譲することで
         // SGF 読込・履歴復元時のサイズ/モード変更にも追従できる（2026-08-12 修正）。

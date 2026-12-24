@@ -84,6 +84,9 @@ export class ShareModal {
             }
             catch (error) {
                 console.error('コピー失敗:', error);
+                // コピー失敗時に成功を装わない。prompt の入力欄から
+                // 手動コピーできるようにデータを表示する。
+                globalThis.prompt('コピーに失敗しました。下のフィールドから手動でコピーしてください:', data);
             }
         });
         const closeBtn = root.querySelector('#qr-close');

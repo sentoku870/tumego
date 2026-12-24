@@ -7,13 +7,25 @@ import { cloneBoard, isValidPosition } from './state/board-utils.js';
  * 共有しても禁手判定が漏れない（2026-08-12 修正）。
  */
 export class GoEngine {
-    playMove(state, pos, color, boardOverride) {
+    /**
+     * 着手を適用する。
+     *
+     * @param boardOverride 盤面を上書き指定する場合 (再生用の作業盤など)。
+     * @param koPointOverride コウ禁手位置を上書き指定する場合。
+     *   指定時 (null を含む) は state.koPoint を読み書きせず、この値で判定する。
+     *   盤面タイムライン再生 (BoardCacheManager) が「該当手数時点の
+     *   コウ禁手」で再生するために使用する。
+     */
+    playMove(state, pos, color, boardOverride, koPointOverride) {
         const board = boardOverride !== null && boardOverride !== void 0 ? boardOverride : cloneBoard(state.board);
-        const applied = this.tryApplyMove(board, state.boardSize, pos, color, state.koPoint);
+        const koPoint = koPointOverride !== undefined ? koPointOverride : state.koPoint;
+        const applied = this.tryApplyMove(board, state.boardSize, pos, color, koPoint);
         if (!applied) {
             return null;
         }
-        state.koPoint = applied.koPoint;
+        if (koPointOverride === undefined) {
+            state.koPoint = applied.koPoint;
+        }
         return { board, koPoint: applied.koPoint, captured: applied.captured };
     }
     generateHandicapPositions(boardSize, stones) {

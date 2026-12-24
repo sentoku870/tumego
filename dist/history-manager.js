@@ -68,6 +68,9 @@ export class HistoryManager {
             rootMarkers: cloneMarkers((_b = state.rootMarkers) !== null && _b !== void 0 ? _b : []),
             nodeMarkers: this.cloneNodeMarkers((_c = state.nodeMarkers) !== null && _c !== void 0 ? _c : []),
             gameInfo: this.cloneGameInfo(state.gameInfo),
+            // コウ禁手位置もスナップショットに含め、復元時に禁手が
+            // 「捨てられた未来の状態」のまま残るのを防ぐ。
+            koPoint: state.koPoint ? { ...state.koPoint } : null,
         };
     }
     cloneMoves(moves) {
@@ -105,6 +108,7 @@ export class HistoryManager {
         currentState.markers = cloneMarkers((_h = saved.markers) !== null && _h !== void 0 ? _h : []);
         currentState.rootMarkers = cloneMarkers((_j = saved.rootMarkers) !== null && _j !== void 0 ? _j : []);
         currentState.nodeMarkers = this.cloneNodeMarkers((_k = saved.nodeMarkers) !== null && _k !== void 0 ? _k : []);
+        currentState.koPoint = saved.koPoint ? { ...saved.koPoint } : null;
         if (saved.gameInfo) {
             currentState.gameInfo = this.cloneGameInfo(saved.gameInfo);
             currentState.komi = (_l = saved.gameInfo.komi) !== null && _l !== void 0 ? _l : currentState.komi;

@@ -9,6 +9,8 @@ export class BoardCacheManager {
         this.cachedBoardTimeline = [];
         this.cachedMoveApplied = [];
         this.capturedCountsTimeline = [];
+        /** 手数ごとのコウ禁手位置。index = 適用手数。null = 禁手なし。 */
+        this.koPointTimeline = [];
     }
     // ============================================================
     // Public API
@@ -25,6 +27,7 @@ export class BoardCacheManager {
         this.capturedCountsTimeline = [
             this.cloneCapturedCounts({ black: 0, white: 0 }),
         ];
+        this.koPointTimeline = [null];
         const baseBoard = this.applyInitialSetup();
         this.cachedBoardTimeline[0] = baseBoard;
         const { board, newlyApplied } = this.ensureBoardForIndex(limit);
@@ -41,6 +44,7 @@ export class BoardCacheManager {
             history,
             turn,
             counts: this.cloneCapturedCounts(counts),
+            koPoint: this.pickKoPoint(limit),
             newlyApplied,
         };
     }
@@ -72,17 +76,25 @@ export class BoardCacheManager {
         this.cachedBoardTimeline = [];
         this.cachedMoveApplied = [];
         this.capturedCountsTimeline = [];
+        this.koPointTimeline = [];
         const boardSnapshot = cloneBoard(this.state.board);
         const countsSnapshot = this.cloneCapturedCounts(this.state.capturedCounts);
+        // 履歴復元後の state.koPoint (HistoryManager が復元済み) をこの手数の
+        // タイムライン値として登録する。
+        const koSnapshot = this.state.koPoint
+            ? { ...this.state.koPoint }
+            : null;
         this.cachedBoardState = boardSnapshot;
         this.cachedAppliedMoveIndex = sgfIndex;
         this.cachedBoardTimeline[sgfIndex] = boardSnapshot;
         this.capturedCountsTimeline[sgfIndex] = countsSnapshot;
+        this.koPointTimeline[sgfIndex] = koSnapshot;
         return {
             board: cloneBoard(boardSnapshot),
             history: [],
             turn: this.computeTurn(sgfIndex, numberStartIndex),
             counts: this.cloneCapturedCounts(countsSnapshot),
+            koPoint: koSnapshot ? { ...koSnapshot } : null,
             newlyApplied: 0,
         };
     }
@@ -93,6 +105,7 @@ export class BoardCacheManager {
         this.cachedBoardTimeline = [];
         this.cachedMoveApplied = [];
         this.capturedCountsTimeline = [];
+        this.koPointTimeline = [];
     }
     /** 現キャッシュが state.board と一致しているか */
     canUseCache() {
@@ -119,6 +132,7 @@ export class BoardCacheManager {
     resetCapturedCountsTimeline() {
         const initial = this.cloneCapturedCounts({ black: 0, white: 0 });
         this.capturedCountsTimeline = [initial];
+        this.koPointTimeline = [null];
         return initial;
     }
     /** 現 state.board から初期盤面（置石 + 問題図）を構築して返す */
@@ -163,7 +177,7 @@ export class BoardCacheManager {
         return board;
     }
     ensureBoardForIndex(target) {
-        var _a, _b;
+        var _a, _b, _c;
         if (target < 0) {
             return { board: null, newlyApplied: 0 };
         }
@@ -181,25 +195,31 @@ export class BoardCacheManager {
             if (cached && cachedCounts) {
                 board = cached;
                 counts = this.cloneCapturedCounts(cachedCounts);
+                this.ensureKoPointTimelineAt(nextIndex, index);
                 continue;
             }
             if (cached) {
                 board = cached;
                 this.capturedCountsTimeline[nextIndex] = counts;
+                this.ensureKoPointTimelineAt(nextIndex, index);
                 continue;
             }
             const move = this.state.sgfMoves[index];
             if (!move) {
                 this.cachedBoardTimeline[nextIndex] = board;
                 this.capturedCountsTimeline[nextIndex] = counts;
+                this.ensureKoPointTimelineAt(nextIndex, index);
                 this.cachedMoveApplied[index] = false;
                 continue;
             }
             const workingBoard = cloneBoard(board);
-            const result = this.engine.playMove(this.state, move, move.color, workingBoard);
+            // 再生は「その手を打つ前」の koPoint (タイムライン[index]) で検証する。
+            // state.koPoint は現在地 (未来の値かもしれない) なので使わない。
+            const result = this.engine.playMove(this.state, move, move.color, workingBoard, (_b = this.koPointTimeline[index]) !== null && _b !== void 0 ? _b : null);
             if (!result) {
                 this.cachedBoardTimeline[nextIndex] = board;
                 this.capturedCountsTimeline[nextIndex] = counts;
+                this.ensureKoPointTimelineAt(nextIndex, index);
                 this.cachedMoveApplied[index] = false;
                 continue;
             }
@@ -207,13 +227,23 @@ export class BoardCacheManager {
             counts = this.accumulateCapturedCounts(counts, move.color, result.captured);
             this.cachedBoardTimeline[nextIndex] = board;
             this.capturedCountsTimeline[nextIndex] = counts;
+            this.koPointTimeline[nextIndex] = result.koPoint
+                ? { ...result.koPoint }
+                : null;
             this.cachedMoveApplied[index] = true;
             applied++;
         }
         return {
-            board: (_b = this.cachedBoardTimeline[target]) !== null && _b !== void 0 ? _b : board,
+            board: (_c = this.cachedBoardTimeline[target]) !== null && _c !== void 0 ? _c : board,
             newlyApplied: applied,
         };
+    }
+    /** koPointTimeline[nextIndex] が未登録なら直前の値を引き継ぐ */
+    ensureKoPointTimelineAt(nextIndex, prevIndex) {
+        var _a;
+        if (this.koPointTimeline[nextIndex] === undefined) {
+            this.koPointTimeline[nextIndex] = (_a = this.koPointTimeline[prevIndex]) !== null && _a !== void 0 ? _a : null;
+        }
     }
     findNearestCachedIndex(target) {
         for (let index = Math.min(target, this.cachedBoardTimeline.length - 1); index >= 0; index--) {
@@ -258,17 +288,29 @@ export class BoardCacheManager {
         this.cachedBoardTimeline[target] = board;
         this.cachedBoardState = board;
         this.cachedAppliedMoveIndex = target;
+        this.ensureKoPointTimelineAt(target, Math.max(0, target - 1));
         return {
             board: cloneBoard(board),
             history: this.buildHistoryFromCache(target),
             turn: this.computeTurn(target, this.state.numberStartIndex),
             counts: this.cloneCapturedCounts(this.pickCapturedCounts(target)),
+            koPoint: this.pickKoPoint(target),
             newlyApplied: 0,
         };
     }
     pickCapturedCounts(target) {
         var _a, _b;
         return ((_b = (_a = this.capturedCountsTimeline[target]) !== null && _a !== void 0 ? _a : this.capturedCountsTimeline[this.capturedCountsTimeline.length - 1]) !== null && _b !== void 0 ? _b : { black: 0, white: 0 });
+    }
+    /** 該当手数時点のコウ禁手位置 (clone) を返す */
+    pickKoPoint(target) {
+        var _a;
+        // null は「禁手なし」の正当な値のため ?? でフォールバックしては
+        // いけない (undefined 判定で分岐する)。
+        const picked = this.koPointTimeline[target] !== undefined
+            ? this.koPointTimeline[target]
+            : (_a = this.koPointTimeline[this.koPointTimeline.length - 1]) !== null && _a !== void 0 ? _a : null;
+        return picked ? { ...picked } : null;
     }
     computeTurn(target, numberStartIndex) {
         return this.state.numberMode

@@ -1,3 +1,15 @@
+/**
+ * startColor と answerMode を常にペアで書き換える統一ヘルパー。
+ *
+ * これまで「先手はどちらか」が startColor (着手判定) と answerMode (UI表示・
+ * 共有文言) の二重管理で、片方だけ書き換える経路 (問題ボタン、置石設定、
+ * SGF の PL/HA 読込など) で食い違うバグが発生していた。
+ * startColor を正として answerMode を導出する単一情報源とする (2026-12-24)。
+ */
+export function setStartColorSynced(state, color) {
+    state.startColor = color;
+    state.answerMode = color === 2 ? 'white' : 'black';
+}
 export class ModeController {
     constructor(state) {
         this.state = state;
@@ -10,13 +22,13 @@ export class ModeController {
     setEraseMode(enabled) {
         this.state.eraseMode = enabled;
     }
-    /** 先手色 (黒/白) を切り替える */
+    /** 先手色 (黒/白) を切り替える (answerMode も同期する) */
     setStartColor(color) {
-        this.state.startColor = color;
+        setStartColorSynced(this.state, color);
     }
-    /** 解答モードでの先手色 (黒先/白先) を切り替える */
+    /** 解答モードでの先手色 (黒先/白先) を切り替える (startColor も同期する) */
     setAnswerMode(mode) {
-        this.state.answerMode = mode;
+        setStartColorSynced(this.state, mode === 'white' ? 2 : 1);
     }
     /** バインド時の初期化: 編集モード・解答モード・消去モードを既定値に戻す */
     resetInteractionModes() {

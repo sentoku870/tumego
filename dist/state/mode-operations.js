@@ -3,6 +3,7 @@
 // 盤面タイムラインキャッシュの制御は BoardCacheManager に委譲する。
 import { DEFAULT_CONFIG, } from "../types.js";
 import { createEmptyBoard, createInitialCapturedCounts, hasGameData, cloneMarkers } from "./board-utils.js";
+import { setStartColorSynced } from "./mode-controller.js";
 export class ModeOperations {
     constructor(state, history, cache, gameInfoStore) {
         this.state = state;
@@ -51,6 +52,9 @@ export class ModeOperations {
         this.state.markers = [];
         this.state.rootMarkers = [];
         this.state.nodeMarkers = [];
+        // 問題図は着手前の状態のためコウ禁手もクリアする
+        // (編集中の劫が解答初手を黙って拒否するのを防ぐ)。
+        this.state.koPoint = null;
         const baseBoard = this.cache.applyInitialSetup();
         this.state.board = baseBoard;
         this.cache.invalidate();
@@ -67,6 +71,7 @@ export class ModeOperations {
         this.state.sgfMoves = [];
         this.state.nodeMarkers = [];
         this.state.markers = cloneMarkers(this.state.rootMarkers);
+        this.state.koPoint = null;
         const baseBoard = this.cache.applyInitialSetup();
         this.state.board = baseBoard;
         const counts = this.cache.resetCapturedCountsTimeline();
@@ -98,6 +103,8 @@ export class ModeOperations {
         this.state.numberMode = true;
         this.state.numberStartIndex = 0;
         this.state.eraseMode = false;
+        // 解答は問題図 (着手前) から開始するためコウ禁手をクリアする
+        this.state.koPoint = null;
         this.state.turn = 0;
         this.state.capturedCounts = createInitialCapturedCounts();
         this.state.history = [];
@@ -121,6 +128,7 @@ export class ModeOperations {
         this.state.board = this.cache.applyInitialSetup();
         this.state.history = [];
         this.state.turn = 0;
+        this.state.koPoint = null;
         this.state.sgfMoves = [];
         this.state.sgfIndex = 0;
         this.state.numberStartIndex = 0;
@@ -169,7 +177,7 @@ export class ModeOperations {
         this.state.problemDiagramSet = false;
         this.state.problemDiagramBlack = [];
         this.state.problemDiagramWhite = [];
-        this.state.startColor = 1;
+        setStartColorSynced(this.state, 1);
         this.state.komi = DEFAULT_CONFIG.DEFAULT_KOMI;
         this.state.eraseMode = false;
         this.state.markers = [];
@@ -200,7 +208,8 @@ export class ModeOperations {
      */
     applySgfMeta(gameInfo) {
         if (gameInfo.startColor !== undefined) {
-            this.state.startColor = gameInfo.startColor;
+            // startColor と answerMode は必ずペアで書き換える (単一情報源化)
+            setStartColorSynced(this.state, gameInfo.startColor);
         }
         if (gameInfo.handicapStones !== undefined) {
             this.state.handicapStones = gameInfo.handicapStones;
@@ -283,7 +292,7 @@ export class ModeOperations {
         // 全消去時はページの初期化と同じ扱いにするため、先手も黒番（デフォルト）
         // に戻す。置石 4 子で白番にしたあとの全消去で手番が白番のままだと
         // ユーザーの感覚とずれるため。
-        this.state.startColor = 1;
+        setStartColorSynced(this.state, 1);
         // 対局情報（タイトル・対局者・コミ・結果・SGF拡張フィールド）を
         // 既定値に戻す。SGF 読込後のタイトル等を残さないため。
         // GameInfoStore.resetToDefault() に委譲し、createDefault() を
