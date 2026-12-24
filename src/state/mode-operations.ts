@@ -69,6 +69,9 @@ export class ModeOperations {
     this.state.markers = [];
     this.state.rootMarkers = [];
     this.state.nodeMarkers = [];
+    // 問題図は着手前の状態のためコウ禁手もクリアする
+    // (編集中の劫が解答初手を黙って拒否するのを防ぐ)。
+    this.state.koPoint = null;
 
     const baseBoard = this.cache.applyInitialSetup();
     this.state.board = baseBoard;
@@ -89,6 +92,7 @@ export class ModeOperations {
     this.state.sgfMoves = [];
     this.state.nodeMarkers = [];
     this.state.markers = cloneMarkers(this.state.rootMarkers);
+    this.state.koPoint = null;
     const baseBoard = this.cache.applyInitialSetup();
     this.state.board = baseBoard;
     const counts = this.cache.resetCapturedCountsTimeline();
@@ -126,6 +130,8 @@ export class ModeOperations {
     this.state.numberMode = true;
     this.state.numberStartIndex = 0;
     this.state.eraseMode = false;
+    // 解答は問題図 (着手前) から開始するためコウ禁手をクリアする
+    this.state.koPoint = null;
 
     this.state.turn = 0;
     this.state.capturedCounts = createInitialCapturedCounts();
@@ -153,6 +159,7 @@ export class ModeOperations {
     this.state.board = this.cache.applyInitialSetup();
     this.state.history = [];
     this.state.turn = 0;
+    this.state.koPoint = null;
     this.state.sgfMoves = [];
     this.state.sgfIndex = 0;
     this.state.numberStartIndex = 0;

@@ -92,6 +92,9 @@ export class HistoryManager implements OperationHistory {
       rootMarkers: cloneMarkers(state.rootMarkers ?? []),
       nodeMarkers: this.cloneNodeMarkers(state.nodeMarkers ?? []),
       gameInfo: this.cloneGameInfo(state.gameInfo),
+      // コウ禁手位置もスナップショットに含め、復元時に禁手が
+      // 「捨てられた未来の状態」のまま残るのを防ぐ。
+      koPoint: state.koPoint ? { ...state.koPoint } : null,
     };
   }
 
@@ -138,6 +141,7 @@ export class HistoryManager implements OperationHistory {
     currentState.markers = cloneMarkers(saved.markers ?? []);
     currentState.rootMarkers = cloneMarkers(saved.rootMarkers ?? []);
     currentState.nodeMarkers = this.cloneNodeMarkers(saved.nodeMarkers ?? []);
+    currentState.koPoint = saved.koPoint ? { ...saved.koPoint } : null;
     if (saved.gameInfo) {
       currentState.gameInfo = this.cloneGameInfo(saved.gameInfo);
       currentState.komi = saved.gameInfo.komi ?? currentState.komi;

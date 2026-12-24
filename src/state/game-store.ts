@@ -153,6 +153,8 @@ export class GameStore {
       if (removeIndex === -1) {
         this.state.board[pos.row][pos.col] = 0;
         this.state.capturedCounts = createInitialCapturedCounts();
+        // 盤面を手で改変したためコウ禁手は意味を失う
+        this.state.koPoint = null;
         this.cache.invalidate();
         return true;
       }
@@ -171,6 +173,8 @@ export class GameStore {
     // （2026-08-12 修正: B-8 capturedCounts リーク）
     this.state.board[pos.row][pos.col] = 0;
     this.state.capturedCounts = createInitialCapturedCounts();
+    // 盤面を手で改変したためコウ禁手は意味を失う
+    this.state.koPoint = null;
     this.cache.invalidate();
     return true;
   }
@@ -387,11 +391,16 @@ export class GameStore {
     history: Board[];
     turn: number;
     counts: CapturedCounts;
+    koPoint: Position | null;
   }): void {
     this.state.board = result.board;
     this.state.history = result.history;
     this.state.turn = result.turn;
     this.state.capturedCounts = result.counts;
+    // koPoint も盤面と同じく「該当手数時点の値」をタイムラインから適用する。
+    // 従来は更新されず、手順を戻した後に未来のコウ禁手が残って
+    // 合法手が黙って拒否される等の不整合が起きていた。
+    this.state.koPoint = result.koPoint ?? null;
   }
 
   private applyAfterHistoryRestore(): void {
@@ -411,6 +420,7 @@ export class GameStore {
     this.state.history = result.history;
     this.state.turn = result.turn;
     this.state.capturedCounts = result.counts;
+    this.state.koPoint = result.koPoint ?? null;
 
     this.markers.syncToCurrentNode();
     this.gameInfoStore.syncKomiToGameInfo();

@@ -22,6 +22,8 @@ export interface BoardRebuildResult {
   turn: number;
   /** 該当手数時点の捕獲数（clone） */
   counts: CapturedCounts;
+  /** 該当手数時点のコウ禁手位置（clone または null） */
+  koPoint: Position | null;
   /** この呼び出しで新規に適用した手数（プロファイリング用） */
   newlyApplied: number;
 }
@@ -37,6 +39,8 @@ export class BoardCacheManager {
   private cachedBoardTimeline: Board[] = [];
   private cachedMoveApplied: boolean[] = [];
   private capturedCountsTimeline: CapturedCounts[] = [];
+  /** 手数ごとのコウ禁手位置。index = 適用手数。null = 禁手なし。 */
+  private koPointTimeline: (Position | null)[] = [];
 
   constructor(
     private readonly state: GameState,
@@ -60,6 +64,7 @@ export class BoardCacheManager {
     this.capturedCountsTimeline = [
       this.cloneCapturedCounts({ black: 0, white: 0 }),
     ];
+    this.koPointTimeline = [null];
 
     const baseBoard = this.applyInitialSetup();
     this.cachedBoardTimeline[0] = baseBoard;
@@ -82,6 +87,7 @@ export class BoardCacheManager {
       history,
       turn,
       counts: this.cloneCapturedCounts(counts),
+      koPoint: this.pickKoPoint(limit),
       newlyApplied,
     };
   }
@@ -122,20 +128,28 @@ export class BoardCacheManager {
     this.cachedBoardTimeline = [];
     this.cachedMoveApplied = [];
     this.capturedCountsTimeline = [];
+    this.koPointTimeline = [];
 
     const boardSnapshot = cloneBoard(this.state.board);
     const countsSnapshot = this.cloneCapturedCounts(this.state.capturedCounts);
+    // 履歴復元後の state.koPoint (HistoryManager が復元済み) をこの手数の
+    // タイムライン値として登録する。
+    const koSnapshot = this.state.koPoint
+      ? { ...this.state.koPoint }
+      : null;
 
     this.cachedBoardState = boardSnapshot;
     this.cachedAppliedMoveIndex = sgfIndex;
     this.cachedBoardTimeline[sgfIndex] = boardSnapshot;
     this.capturedCountsTimeline[sgfIndex] = countsSnapshot;
+    this.koPointTimeline[sgfIndex] = koSnapshot;
 
     return {
       board: cloneBoard(boardSnapshot),
       history: [],
       turn: this.computeTurn(sgfIndex, numberStartIndex),
       counts: this.cloneCapturedCounts(countsSnapshot),
+      koPoint: koSnapshot ? { ...koSnapshot } : null,
       newlyApplied: 0,
     };
   }
@@ -147,6 +161,7 @@ export class BoardCacheManager {
     this.cachedBoardTimeline = [];
     this.cachedMoveApplied = [];
     this.capturedCountsTimeline = [];
+    this.koPointTimeline = [];
   }
 
   /** 現キャッシュが state.board と一致しているか */
@@ -186,6 +201,7 @@ export class BoardCacheManager {
   resetCapturedCountsTimeline(): CapturedCounts {
     const initial = this.cloneCapturedCounts({ black: 0, white: 0 });
     this.capturedCountsTimeline = [initial];
+    this.koPointTimeline = [null];
     return initial;
   }
 
@@ -259,11 +275,13 @@ export class BoardCacheManager {
       if (cached && cachedCounts) {
         board = cached;
         counts = this.cloneCapturedCounts(cachedCounts);
+        this.ensureKoPointTimelineAt(nextIndex, index);
         continue;
       }
       if (cached) {
         board = cached;
         this.capturedCountsTimeline[nextIndex] = counts;
+        this.ensureKoPointTimelineAt(nextIndex, index);
         continue;
       }
 
@@ -271,20 +289,25 @@ export class BoardCacheManager {
       if (!move) {
         this.cachedBoardTimeline[nextIndex] = board;
         this.capturedCountsTimeline[nextIndex] = counts;
+        this.ensureKoPointTimelineAt(nextIndex, index);
         this.cachedMoveApplied[index] = false;
         continue;
       }
 
       const workingBoard = cloneBoard(board);
+      // 再生は「その手を打つ前」の koPoint (タイムライン[index]) で検証する。
+      // state.koPoint は現在地 (未来の値かもしれない) なので使わない。
       const result = this.engine.playMove(
         this.state,
         move,
         move.color,
-        workingBoard
+        workingBoard,
+        this.koPointTimeline[index] ?? null
       );
       if (!result) {
         this.cachedBoardTimeline[nextIndex] = board;
         this.capturedCountsTimeline[nextIndex] = counts;
+        this.ensureKoPointTimelineAt(nextIndex, index);
         this.cachedMoveApplied[index] = false;
         continue;
       }
@@ -293,6 +316,9 @@ export class BoardCacheManager {
       counts = this.accumulateCapturedCounts(counts, move.color, result.captured);
       this.cachedBoardTimeline[nextIndex] = board;
       this.capturedCountsTimeline[nextIndex] = counts;
+      this.koPointTimeline[nextIndex] = result.koPoint
+        ? { ...result.koPoint }
+        : null;
       this.cachedMoveApplied[index] = true;
       applied++;
     }
@@ -301,6 +327,13 @@ export class BoardCacheManager {
       board: this.cachedBoardTimeline[target] ?? board,
       newlyApplied: applied,
     };
+  }
+
+  /** koPointTimeline[nextIndex] が未登録なら直前の値を引き継ぐ */
+  private ensureKoPointTimelineAt(nextIndex: number, prevIndex: number): void {
+    if (this.koPointTimeline[nextIndex] === undefined) {
+      this.koPointTimeline[nextIndex] = this.koPointTimeline[prevIndex] ?? null;
+    }
   }
 
   private findNearestCachedIndex(target: number): number {
@@ -353,12 +386,14 @@ export class BoardCacheManager {
     this.cachedBoardTimeline[target] = board;
     this.cachedBoardState = board;
     this.cachedAppliedMoveIndex = target;
+    this.ensureKoPointTimelineAt(target, Math.max(0, target - 1));
 
     return {
       board: cloneBoard(board),
       history: this.buildHistoryFromCache(target),
       turn: this.computeTurn(target, this.state.numberStartIndex),
       counts: this.cloneCapturedCounts(this.pickCapturedCounts(target)),
+      koPoint: this.pickKoPoint(target),
       newlyApplied: 0,
     };
   }
@@ -369,6 +404,17 @@ export class BoardCacheManager {
       this.capturedCountsTimeline[this.capturedCountsTimeline.length - 1] ??
       { black: 0, white: 0 }
     );
+  }
+
+  /** 該当手数時点のコウ禁手位置 (clone) を返す */
+  private pickKoPoint(target: number): Position | null {
+    // null は「禁手なし」の正当な値のため ?? でフォールバックしては
+    // いけない (undefined 判定で分岐する)。
+    const picked =
+      this.koPointTimeline[target] !== undefined
+        ? this.koPointTimeline[target]
+        : this.koPointTimeline[this.koPointTimeline.length - 1] ?? null;
+    return picked ? { ...picked } : null;
   }
 
   private computeTurn(target: number, numberStartIndex: number): number {
