@@ -259,6 +259,12 @@ export class SGFParser {
       sgf += `AW${whiteCoords}`;
     }
 
+    // 白先の問題図 (着手なし) は再読込時に先手がデフォルト (黒) に戻って
+    // しまうため PL[W] を明示する。着手がある場合は先頭着手色から推定可能。
+    if (state.startColor === 2 && state.sgfMoves.length === 0) {
+      sgf += `PL[W]`;
+    }
+
     if (state.gameInfo?.playerBlack) {
       sgf += `PB[${state.gameInfo.playerBlack}]`;
     }
